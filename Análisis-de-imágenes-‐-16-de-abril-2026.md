@@ -11,13 +11,9 @@ En esta actividad se implementa paralelización con el objetivo de optimizar el 
 #include <string.h>
 #include <omp.h>
 #include "lib_image.h"
-
 #define NUM_THREADS 6
-
 int main(){
-
     const double ST = omp_get_wtime();
-
     #pragma omp parallel
     {
         #pragma omp sections
