@@ -6,12 +6,15 @@ En esta actividad se implementa paralelización con el objetivo de optimizar el 
 
 ## Codigo Main
 
+```
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <omp.h>
 #include "lib_image.h"
+
 #define NUM_THREADS 6
+
 int main(){
     const double ST = omp_get_wtime();
     #pragma omp parallel
@@ -36,6 +39,7 @@ int main(){
     printf("Tiempo = %lf \n", (STOP - ST));
     return 0;
 }
+```
 
 
 Este programa está desarrollado en lenguaje C y utiliza la librería OpenMP para implementar paralelización. A partir de distintas librerías creadas durante el curso, se aplican múltiples transformaciones a una imagen de entrada.
@@ -80,9 +84,9 @@ El análisis del rendimiento obtenido revela puntos críticos sobre la eficienci
 
 - Escalabilidad y Limitantes de Hardware: La gráfica muestra que, aunque el tiempo disminuye en todos los casos, la tasa de mejora no es infinita. Esto se debe a dos factores:
 
--- Cuello de botella de Memoria (RAM): Al procesar imágenes de gran formato simultáneamente, el ancho de banda de la memoria se convierte en un recurso compartido.
+   - Cuello de botella de Memoria (RAM): Al procesar imágenes de gran formato simultáneamente, el ancho de banda de la memoria se convierte en un recurso compartido.
 
--- Arquitectura del CPU: La diferencia de rendimiento entre los equipos de los integrantes radica en la frecuencia de reloj y el número de núcleos físicos versus lógicos. Un equipo con más núcleos reales podrá ejecutar las 6 secciones de código de forma verdaderamente independiente, mientras que uno con menos núcleos recurrirá al multithreading por tiempo compartido.
+   - Arquitectura del CPU: La diferencia de rendimiento entre los equipos de los integrantes radica en la frecuencia de reloj y el número de núcleos físicos versus lógicos. Un equipo con más núcleos reales podrá ejecutar las 6 secciones de código de forma verdaderamente independiente, mientras que uno con menos núcleos recurrirá al multithreading por tiempo compartido.
 
 - Independencia de Tareas: La naturaleza de las funciones empleadas (inv_img, desenfoque, etc.) es ideal para #pragma omp sections. Dado que ninguna función depende del resultado de la otra (son transformaciones aisladas sobre el mismo archivo de origen o archivos de salida distintos), se evita la necesidad de mecanismos de sincronización como mutex o critical sections, maximizando el "Speedup".
 
