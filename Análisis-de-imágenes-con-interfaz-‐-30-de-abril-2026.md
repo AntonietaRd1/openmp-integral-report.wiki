@@ -75,12 +75,155 @@ En la cual se visualizan distintas funcionalidades, la primera parte se enfoque 
 
 En la parte derecha se encuentran las opciones de procesamiento de imagen que se tienen, las cuales se pueden seleccionar en su totalidad o únicamente las que se necesiten para cada iteración, la interfaz muestra con una señalización cuales se seleccionaron y con una especificación en la parte inferior de cuantas se seleccionaron junto con el botón de seleccionar todas
 
+Código de transformaciones:
+```
+const transformOptions: Array<{ value: TransformModeNoAll; label: string; description?: string }> = [
+  { value: "vertical-gray", label: "1 - Vertical escala de grises" },
+  { value: "vertical-color", label: "2 - Vertical escala a colores" },
+  { value: "horizontal-gray", label: "3 - Horizontal escala de grises" },
+  { value: "horizontal-color", label: "4 - Horizontal escala a colores" },
+  { value: "blur-gray", label: "5 - Desenfoque escala de grises" },
+  { value: "blur-color", label: "6 - Desenfoque escala a colores" },
+];
+<TransformOptions options={transformOptions} selectedValues={selectedTransformations} onChange={setSelectedTransformations} />
+```
+Dentro del componente se hace la asignacion de los seleccionados para llamada al server:
+```
+import type { TransformModeNoAll } from "../../hooks/useImageProcessor";
+
+  const handleChange = (value: TransformModeNoAll, checked: boolean) => {
+    if (checked) {
+      onChange([...selectedValues, value]);
+    } else {
+      onChange(selectedValues.filter((v) => v !== value));
+    }
+  };
+```
 <img width="286" height="315" alt="image" src="https://github.com/user-attachments/assets/d9637d05-cadf-4436-875f-69be696d54c7" />
 
 Por ultimo se encuentra la parte de la ejecución en la cual se colocan las valores de desenfoque para cada una de las respectivas interacciones como el botón de ejecutar el programa 
 
 <img width="282" height="209" alt="image" src="https://github.com/user-attachments/assets/f4428385-9ac3-4520-af97-87c0c2a1bb58" />
 
+Código del panel:
+```
+            <ExecutionPanel
+              kernelGray={kernelGray}
+              kernelColor={kernelColor}
+              onKernelGrayChange={setKernelGray}
+              onKernelColorChange={setKernelColor}
+              onExecute={execute}
+              onSelectAll={selectAll}
+              status={status}
+              executionTime={executionTime}
+            />
+```
+Dentro del archivo useImageProcessor.ts se definen las funciones setKernelGray y setKernelColor:
+
+```
+  const setKernelGray = useCallback((value: string) => {
+    const normalized = normalizeKernel(value);
+    if (normalized !== value) {
+      setStatus(`Kernel grises ajustado a valor impar: ${normalized}`);
+    }
+    setKernelGrayValue(normalized);
+  }, []);
+
+  const setKernelColor = useCallback((value: string) => {
+    const normalized = normalizeKernel(value);
+    if (normalized !== value) {
+      setStatus(`Kernel color ajustado a valor impar: ${normalized}`);
+    }
+    setKernelColorValue(normalized);
+  }, []);
+```
+Del mismo modo, "Ejecutar" es definido en useImageProcessor.ts y construye la petición para cada imagen y la envía al servidor.
+
+```
+  const execute = useCallback(
+    async () => {
+      if (files.length === 0) {
+        setStatus("Agrega al menos un archivo BMP antes de ejecutar.");
+        return;
+      }
+
+      if (selectedTransformations.length === 0) {
+        setStatus("Selecciona al menos una transformación.");
+        return;
+      }
+
+      let resultsPath: string | undefined;
+
+      setStatus(`Procesando ${files.length} archivo(s)...`);
+
+      try {
+        let successCount = 0;
+        let errors: string[] = [];
+        let totalTime = 0;
+
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          setStatus(`Procesando archivo ${i + 1} de ${files.length}: ${file.name}...`);
+
+          // Crear FormData con la imagen y parámetros
+          const formData = new FormData();
+          formData.append("image", file);
+          formData.append("kernelGray", kernelGray);
+          formData.append("kernelColor", kernelColor);
+          selectedTransformations.forEach((transform) => {
+            formData.append("transforms", transform);
+          });
+
+          const response = await fetch("http://localhost:3001/api/run", {
+            method: "POST",
+            body: formData,
+          });
+
+          const data = await response.json();
+          if (!response.ok) {
+            errors.push(`${file.name}: ${data.error || "Error desconocido"}`);
+          } else {
+            successCount++;
+            // Guardar el path de resultados del primer archivo exitoso
+            if (!resultsPath && data.resultsPath) {
+              resultsPath = data.resultsPath;
+            }
+            // Acumular el tiempo de ejecución
+            if (data.executionTime) {
+              totalTime += data.executionTime;
+            }
+          }
+        }
+
+        // Guardar el tiempo total de ejecución
+        if (successCount > 0) {
+          setExecutionTime(totalTime);
+        }
+
+        const execution = {
+          kernelGray,
+          kernelColor,
+          selectedTransformations,
+          files,
+          resultsPath,
+        };
+
+        setExecutionConfig(execution);
+
+        if (errors.length > 0 && successCount === 0) {
+          setStatus(`Error: ${errors.join("; ")}`);
+        } else {
+          const timeStr = successCount > 0 && totalTime > 0 ? ` (${totalTime.toFixed(4)}s)` : "";
+          const message = `Procesamiento completado: ${successCount}/${files.length} archivo(s) procesado(s).${timeStr}`;
+          setStatus(errors.length > 0 ? `${message} Errores: ${errors.join("; ")}` : message);
+        }
+      } catch (error) {
+        setStatus(`Error al ejecutar: ${error}`);
+      }
+    },
+    [files, kernelGray, kernelColor, selectedTransformations]
+  );
+```
 
 ## Resultados
 La gráfica obtenida a partir de los resultados experimentales muestra el rendimiento del programa en distintos equipos.
@@ -97,3 +240,48 @@ Esto demuestra que el uso de múltiples threads permite ejecutar el programa de 
 Para la parte de la interfaz los resultados son las imagenes procesadas y el resumen de la ejecucion lo que incluye el tiempo de ejecucion, los kernel asignados y las transformaciones realizadas
 
 <img width="296" height="300" alt="image" src="https://github.com/user-attachments/assets/301a7f20-24da-47ba-b974-9324aa0913dc" />
+
+Toda esta informacion, incluyendo el path donde se almacenan las imagenes generadas, son guardadas en ExecutionConfig en la const execution:
+```
+        const execution = {
+          kernelGray,
+          kernelColor,
+          selectedTransformations,
+          files,
+          resultsPath,
+        };
+
+        setExecutionConfig(execution);
+```
+(Esta const esta dentro de la const execute que se presneto anteriormente)
+
+Y mostrado en la UI desde el archivo ImageProcessor.tsx:
+```
+{executionConfig && (
+              <section className="rounded-3xl border border-slate-700 bg-slate-900 p-6 shadow-xl shadow-black/10">
+                <h2 className="text-lg font-semibold text-white">Resumen de ejecución</h2>
+                <div className="mt-4 text-sm text-slate-300">
+                  <p>
+                    <strong>Kernel Grises:</strong> {executionConfig.kernelGray}
+                  </p>
+                  <p className="mt-2">
+                    <strong>Kernel Color:</strong> {executionConfig.kernelColor}
+                  </p>
+                  <p className="mt-2">
+                    <strong>Transformaciones guardadas:</strong>
+                  </p>
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-400">
+                    {executionConfig.selectedTransformations.map((transform) => (
+                      <li key={transform}>{transform}</li>
+                    ))}
+                  </ul>
+                  {executionConfig.resultsPath && (
+                    <div className="mt-4 rounded-2xl bg-slate-950/70 p-4">
+                      <p className="text-xs text-slate-400 mb-2">📁 Ruta de resultados:</p>
+                      <p className="text-xs font-mono text-slate-200 break-all">{executionConfig.resultsPath}</p>
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+```
