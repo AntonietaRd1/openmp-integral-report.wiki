@@ -405,3 +405,5 @@ Y mostrado en la UI desde el archivo ImageProcessor.tsx:
               </section>
             )}
 ```
+##Video
+Adjuntamos link del video: https://drive.google.com/file/d/1qGLKtuX4BzCZ3ILIiz6-ghsRJn76TtfD/view?usp=sharing
