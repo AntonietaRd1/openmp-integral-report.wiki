@@ -71,6 +71,126 @@ La interfaz realizada cuenta con la siguiente estructura:
 
 En la cual se visualizan distintas funcionalidades, la primera parte se enfoque en la carga de imágenes las cuales se pueden poner hasta 10 imágenes para procesar a la vez, esto teniendo en cuenta que es el máximo pero siempre se pueden seleccionar menos de ese limite de imágenes, al igual que cuenta con la implementación de un botón para abrir el explorador de archivos y así tener otra opción de selección de  archivos
 
+En la parte de seleccionar imágenes tenemos el espacio para arrastrar las imágenes y soltarlas en la venta, y entonces más abajo son cargadas. Además de la opción de arrastrar o soltar tus imágenes también puedes usar el botón de seleccionar archivos. 
+Se importan el componente para la parte de arrastrar y seleccionar imágenes se importa el componente ImageDropZone en el archivo ImageProcesor.tsx
+```
+import ImageDropZone from "../../components/ImageDropZone/ImageDropZone";
+```
+Y se llama con la línea: 
+```
+<ImageDropZone files={files} onFilesAdded={addFiles} onRemoveFile={removeFile} />
+
+```
+El código del componente ImageDropZone es el siguiente: 
+```
+import { useRef } from "react";
+import type { ChangeEvent, DragEvent } from "react";
+
+interface ImageDropZoneProps {
+  files: File[];
+  onFilesAdded: (files: File[]) => void;
+  onRemoveFile: (index: number) => void;
+}
+
+const acceptedExtensions = [".bmp"];
+
+function ImageDropZone({ files, onFilesAdded, onRemoveFile }: ImageDropZoneProps) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleFiles = (fileList: FileList | null) => {
+    if (!fileList) return;
+    const selectedFiles = Array.from(fileList).filter((file) =>
+      acceptedExtensions.some((extension) => file.name.toLowerCase().endsWith(extension))
+    );
+    if (selectedFiles.length > 0) {
+      onFilesAdded(selectedFiles);
+    }
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    handleFiles(event.dataTransfer.files);
+  };
+
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    handleFiles(event.target.files);
+    event.target.value = "";
+  };
+
+  return (
+    <section className="rounded-3xl border border-slate-700 bg-slate-900 p-6 shadow-xl shadow-black/10">
+      <div className="mb-4 flex items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-semibold text-white">Arrastra imágenes</h2>
+          <p className="mt-1 text-sm text-slate-400">
+            Puedes seleccionar hasta 10 archivos BMP.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
+          onClick={() => inputRef.current?.click()}
+        >
+          Seleccionar archivos
+        </button>
+      </div>
+
+      <div
+        className="min-h-60 rounded-3xl border-2 border-dashed border-slate-700 bg-slate-950/50 p-6 text-slate-400 transition hover:border-blue-500 hover:text-slate-100"
+        onDrop={handleDrop}
+        onDragOver={handleDragOver}
+      >
+        <p className="text-sm leading-6">
+          Suelta tus archivos BMP aquí o haz clic en "Seleccionar archivos".
+        </p>
+        <p className="mt-4 text-xs text-slate-500">Solo se permiten archivos con extensión .bmp.</p>
+      </div>
+
+      <input
+        ref={inputRef}
+        type="file"
+        accept={acceptedExtensions.join(",")}
+        multiple
+        className="hidden"
+        onChange={handleInputChange}
+      />
+
+      {files.length > 0 && (
+        <div className="mt-6 rounded-3xl border border-slate-700 bg-slate-950/60 p-4">
+          <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-slate-400">
+            Archivos cargados
+          </h3>
+          <ul className="mt-3 space-y-3 text-sm text-slate-200">
+            {files.map((file, index) => (
+              <li key={`${file.name}-${index}`} className="flex items-center justify-between rounded-2xl bg-slate-900 px-4 py-3">
+                <span className="truncate">{file.name}</span>
+                <button
+                  type="button"
+                  onClick={() => onRemoveFile(index)}
+                  className="rounded-full bg-red-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-red-700"
+                >
+                  Eliminar
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default ImageDropZone;
+
+```
+Y en el mismo archivo de ImageDropZone tenemos la parte donde se muestran los archivos que fueron arrastrados o seleccionados y que van a ser procesados, con la opción de eliminarlos en caso de ya no querer procesar cierto archivo, tal como se muestra en la imagen.
+
 <img width="403" height="331" alt="image" src="https://github.com/user-attachments/assets/bcca93ca-6e5d-42ab-b386-41f7465cce4b" />
 
 En la parte derecha se encuentran las opciones de procesamiento de imagen que se tienen, las cuales se pueden seleccionar en su totalidad o únicamente las que se necesiten para cada iteración, la interfaz muestra con una señalización cuales se seleccionaron y con una especificación en la parte inferior de cuantas se seleccionaron junto con el botón de seleccionar todas
